@@ -1,6 +1,5 @@
 from app import db
 from app.models import RecipeProgress, User
-from tests.conftest import app
 
 def login(app, client, username= "testuser", password= "password"):
    with app.app_context():
@@ -23,7 +22,7 @@ def test_progress_status_display(app, client):
     html = response.get_data(as_text=True)
     assert '<span class="badge">Status: Started</span>' in html
     client.get("/recipes/1/cook?step=6")
-    client.get("/recipes/1/cook/complete")
+    client.post("/recipes/1/cook/save", data={"token": "completion_test"}, follow_redirects=True)
     response = client.get("/recipes")
     html = response.get_data(as_text=True)
     assert '<span class="badge">Status: Finished</span>' in html
@@ -66,7 +65,7 @@ def test_progress_status_updates_correctly(app, client):
      assert progress.current_step == 2
      assert progress.status == "started"
     client.get("/recipes/1/cook?step=6")
-    client.get("/recipes/1/cook/complete")
+    client.post("/recipes/1/cook/save", data={"token": "completion_token_test"}, follow_redirects=True)
     response = client.get("/recipes")
     html = response.get_data(as_text=True)
     assert '<span class="badge">Status: Finished</span>' in html
@@ -90,3 +89,20 @@ def test_separate_progress_for_different_users(app, client):
         progress_user2 = RecipeProgress.query.filter_by(user_id=user2.id, recipe_id=1).one()
         assert progress_user1.current_step == 1
         assert progress_user2.current_step == 3
+
+def test_completion_page_doesnt_finish_recipe(app, client):
+    login(app, client)
+    client.get("/recipes/1/cook?step=1")
+    response = client.get("/recipes/1/cook/complete")
+    assert response.status_code == 200
+    with app.app_context():
+        progress = RecipeProgress.query.filter_by(recipe_id=1).one()
+        assert progress.status == "started"
+
+def test_completion_creates_progress(app, client):
+    login(app, client)
+    response = client.post("/recipes/1/cook/save", data={"token": "completion_token_test"}, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        progress = RecipeProgress.query.filter_by(recipe_id=1).one()
+        assert progress.status == "finished"

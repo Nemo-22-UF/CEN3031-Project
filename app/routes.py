@@ -1,4 +1,4 @@
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from app.recipes import get_all_recipes, get_recipe, search_recipes
 from app.servings import (
     MAX_SERVINGS,
@@ -12,8 +12,8 @@ from flask_login import current_user, login_required
 from app import db
 import secrets
 from sqlalchemy.exc import IntegrityError
-from app.models import Completion, Favorite, get_favorites, RecipeProgress
-
+from app.models import Completion, Favorite, Recipe, get_favorites, RecipeProgress
+from app.levels import level_info
 main = Blueprint("main", __name__)
 
 
@@ -104,14 +104,6 @@ def cook_complete(recipe_id):
     recipe = get_recipe(recipe_id)
     if recipe is None:
         abort(404)
-    if current_user.is_authenticated:
-        progress = RecipeProgress.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first()
-        if progress is None:
-            progress = RecipeProgress(user_id=current_user.id, recipe_id=recipe_id, current_step=len(recipe["steps"]))
-            db.session.add(progress)
-        progress.status = "finished"
-        progress.current_step = len(recipe["steps"])
-        db.session.commit()
     return render_template("cook_complete.html", recipe=recipe)
 
 @main.route("/recipes/<int:recipe_id>/cook/save", methods=["POST"])
@@ -127,6 +119,7 @@ def save_completion(recipe_id):
         if existing.user_id != current_user.id or existing.recipe_id != recipe_id:
             abort(403)
     else:
+        before = level_info(current_user.id)
         db.session.add(Completion(
             user_id=current_user.id,
             recipe_id=recipe_id,
@@ -134,6 +127,10 @@ def save_completion(recipe_id):
         ))
         try:
             db.session.commit()
+            after = level_info(current_user.id)
+            flash(f"+{after['xp'] - before['xp']} XP")
+            if after["level"] > before["level"]:
+                flash(f"Level up! You're now level {after['level']}: {after['title']}.")
         except IntegrityError:
             db.session.rollback()
             existing = Completion.query.filter_by(submission_token=token).first()
@@ -141,14 +138,20 @@ def save_completion(recipe_id):
                 raise
             if existing.user_id != current_user.id or existing.recipe_id != recipe_id:
                 abort(403)
-
+    progress = RecipeProgress.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first()
+    if progress is None:
+        progress = RecipeProgress(user_id=current_user.id, recipe_id=recipe_id)
+        db.session.add(progress)
+    progress.status = "finished"
+    progress.current_step = len(get_recipe(recipe_id)["steps"])
+    db.session.commit()
     return redirect(url_for("main.cook_complete", recipe_id=recipe_id))
 
 
 @main.route("/recipes/<int:recipe_id>/favorite", methods=["POST"])
 @login_required
 def toggle_favorite(recipe_id):
-    if get_recipe(recipe_id) is None:
+    if db.session.get(Recipe, recipe_id) is None:
         abort(404)
     favorite = Favorite.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first()
     if favorite:
@@ -156,6 +159,8 @@ def toggle_favorite(recipe_id):
     else:
         db.session.add(Favorite(user_id=current_user.id, recipe_id=recipe_id))
     db.session.commit()
+    if request.headers.get("Accept") == "application/json":
+        return {"favorite": favorite is None}
     next_page = request.form.get("next", "")
     if next_page.startswith("/") and not next_page.startswith("//"):
         return redirect(next_page)

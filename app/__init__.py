@@ -55,12 +55,18 @@ def create_app(config_class=Config):
             from app.recipes import seed_sample_recipes
             seed_sample_recipes()
 
+    from app.profiles import avatar_emoji
+    app.jinja_env.globals["avatar_emoji"] = avatar_emoji
+
     from app.routes import main
     app.register_blueprint(main)
 
     from app.auth import auth, create_user_command
     app.register_blueprint(auth)
     app.cli.add_command(create_user_command)
+
+    from app.admin import admin
+    app.register_blueprint(admin)
 
     from app.importer import import_recipes_command
     app.cli.add_command(import_recipes_command)
