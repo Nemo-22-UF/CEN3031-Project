@@ -47,6 +47,7 @@
     <div class="cook-nav">
         {% if step > 1 %}
         <a class="button button-secondary" href="{{ url_for('main.cook', recipe_id=recipe.id, step=step - 1, servings=servings) }}">Back</a>
+        <a class="cook-start-over" href="{{ url_for('main.cook', recipe_id=recipe.id, step=1, servings=servings) }}">Start over</a>
         {% else %}
         <span class="button button-secondary is-disabled" aria-disabled="true">Back</span>
         {% endif %}

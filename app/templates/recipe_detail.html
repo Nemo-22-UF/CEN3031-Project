@@ -44,6 +44,13 @@
         </ol>
     </div>
 
+    {% if saved_step and saved_step > 1 %}
+    <div class="cook-start">
+        <a class="button button-large" href="{{ url_for('main.cook', recipe_id=recipe.id) }}">Continue cooking (step {{ saved_step }})</a>
+        <a class="button button-secondary button-large" href="{{ url_for('main.cook', recipe_id=recipe.id, step=1) }}">Start over</a>
+    </div>
+    {% else %}
     <a class="button button-large" href="{{ url_for('main.cook', recipe_id=recipe.id, step=1) }}">Start cooking</a>
+    {% endif %}
 </section>
 {% endblock %}

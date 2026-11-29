@@ -68,7 +68,7 @@
                         <span class="badge">Status: {{ progress_status[recipe.id] | capitalize }}</span>
                     {% endif %}
                 </div>
-                <span class="recipe-card-cta">View recipe →</span>
+                <span class="recipe-card-cta">{{ "Continue cooking →" if (progress_status.get(recipe.id) or "").lower() == "started" else "View recipe →" }}</span>
             </a>
             {% if current_user.is_authenticated %}
             {% set is_favorite = recipe.id in favorite_ids %}
