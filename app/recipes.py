@@ -11,6 +11,7 @@ import re
 from difflib import get_close_matches
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload, selectinload
 
 from app import db
 from app.models import CookingStep, Ingredient, Recipe, RecipeIngredient, Tag
@@ -97,9 +98,16 @@ def get_recipe(recipe_id):
     return recipe_to_dict(recipe) if recipe else None
 
 
+def with_details(query):
+    return query.options(
+        selectinload(Recipe.ingredients).joinedload(RecipeIngredient.ingredient),
+        selectinload(Recipe.steps),
+    )
+
+
 def get_all_recipes():
     """Return every recipe, oldest first."""
-    return [recipe_to_dict(recipe) for recipe in Recipe.query.order_by(Recipe.id).all()]
+    return [recipe_to_dict(recipe) for recipe in with_details(Recipe.query).order_by(Recipe.id).all()]
 
 
 def ingredient_matches(name):
@@ -126,7 +134,7 @@ def match_ingredient(text):
 
 def filter_recipes(name="", include=(), exclude=(), diets=(), meal_type=""):
     """Return recipes that match every filter given. Empty filters are skipped."""
-    query = Recipe.query
+    query = with_details(Recipe.query)
     if name:
         query = query.filter(Recipe.name.ilike(f"%{name}%"))
     for ingredient in include:
