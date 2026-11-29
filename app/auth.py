@@ -10,6 +10,7 @@ from sqlalchemy import func
 
 from app import db, limiter, login_manager
 from app.models import User
+from app.levels import level_info
 from app.profiles import (
     AVATARS,
     MAX_BIO_LENGTH,
@@ -151,12 +152,14 @@ def render_profile(user):
         is_me=current_user.is_authenticated and current_user.id == user.id,
         stats=profile_stats(user.id),
         top_recipes=top_favorites(user.id),
+        level= level_info(user.id)
     )
 
 
 @auth.route("/profile")
 @login_required
 def profile():
+
     return render_profile(current_user)
 
 
@@ -203,6 +206,7 @@ def edit_profile():
         max_bio_length=MAX_BIO_LENGTH,
         error=error,
     ), (400 if error else 200)
+
 
 
 @auth.route("/admin")
