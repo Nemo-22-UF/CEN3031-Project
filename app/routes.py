@@ -17,6 +17,16 @@ from app.levels import level_info
 main = Blueprint("main", __name__)
 
 
+def saved_step(recipe_id):
+    """Return the step the signed-in user stopped on, or None if they haven't started this recipe."""
+    if not current_user.is_authenticated:
+        return None
+    progress = RecipeProgress.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first()
+    if progress is None or progress.status.lower() != "started":
+        return None
+    return progress.current_step
+
+
 @main.route("/")
 def index():
     return render_template("index.html")
@@ -80,6 +90,7 @@ def recipe_detail(recipe_id):
         format_quantity=format_quantity,
         format_unit=format_unit,
         is_favorite=is_favorite,
+        saved_step=saved_step(recipe_id),
     )
 
 @main.route("/recipes/<int:recipe_id>/cook")
@@ -88,7 +99,13 @@ def cook(recipe_id):
     if recipe is None:
         abort(404)
     total_steps = len(recipe["steps"])
-    step = request.args.get("step", default=1, type=int)
+    step = request.args.get("step", type=int)
+    if step is None:
+        # No step in the link, so pick up where the user left off (or start at 1).
+        resume = saved_step(recipe_id)
+        if resume and resume > 1:
+            return redirect(url_for("main.cook", recipe_id=recipe_id, step=resume, servings=request.args.get("servings")))
+        step = 1
     servings, servings_error = parse_servings(request.args.get("servings"), recipe["base_servings"])
     if step < 1 or step > total_steps:
         clamped = min(max(step, 1), total_steps)
