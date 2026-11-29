@@ -4,7 +4,7 @@ import pytest
 
 from app import db
 from app.admin import parse_ingredient
-from app.models import Completion, Favorite, Recipe, User
+from app.models import Completion, Favorite, Recipe, RecipeProgress, User
 
 
 def log_in(app, client, username="chef", is_admin=True):
@@ -93,6 +93,7 @@ def test_admin_edits_a_recipe(app, client):
 def test_delete_asks_first_then_removes_recipe_and_its_favorites(app, client):
     user_id = log_in(app, client)
     client.post("/recipes/1/favorite")
+    client.get("/recipes/1/cook?step=2")
     with app.app_context():
         db.session.add(Completion(user_id=user_id, recipe_id=1, submission_token="abc"))
         db.session.commit()
@@ -107,4 +108,5 @@ def test_delete_asks_first_then_removes_recipe_and_its_favorites(app, client):
         assert db.session.get(Recipe, 1) is None
         assert Favorite.query.count() == 0
         assert Completion.query.count() == 0
+        assert RecipeProgress.query.count() == 0
     assert client.get("/recipes/1").status_code == 404
