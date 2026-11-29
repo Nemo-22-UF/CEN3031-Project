@@ -15,6 +15,18 @@
         {% endif %}
     </div>
 
+    <div class="level-card">
+        <div class="level-badge">{{ level.level }}</div>
+        <div class="level-body">
+            <p class="level-title"><strong>Level {{ level.level }}</strong> · {{ level.title }}</p>
+            <progress class="level-bar" value="{{ level.progress }}" max="100"></progress>
+            <p class="level-next">{{ level.xp }} XP · {{ level.xp_to_next }} XP to level {{ level.level + 1 }}</p>
+        </div>
+        {% if level.streak %}
+        <div class="level-streak">🔥 {{ level.streak }} day{{ "s" if level.streak != 1 }}</div>
+        {% endif %}
+    </div>
+
     {% if user.bio %}
     <p class="profile-bio">{{ user.bio }}</p>
     {% elif is_me %}
