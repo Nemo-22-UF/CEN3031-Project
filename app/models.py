@@ -38,6 +38,16 @@ class Recipe(db.Model):
     ingredients = db.relationship("RecipeIngredient", backref="recipe", cascade="all, delete-orphan")
     steps = db.relationship("CookingStep", backref="recipe", order_by="CookingStep.step_number", cascade="all, delete-orphan")
     tags = db.relationship("Tag", secondary=recipe_tags, backref="recipes")
+    @property
+    def difficulty(self):
+        steps_count = len(self.steps)
+        ingredients_count = len(self.ingredients)
+        if steps_count <= 4 and ingredients_count <= 6:
+            return 1 
+        elif steps_count <= 8 and ingredients_count <= 12:
+            return 2
+        else:
+            return 3
 
 class Ingredient(db.Model):
     id = db.Column(db.Integer, primary_key=True)

@@ -55,39 +55,57 @@
     </form>
 
     {% if recipes %}
-    <ul class="recipe-grid">
-        {% for recipe in recipes %}
-        <li class="recipe-grid-item">
-            <a class="recipe-card" href="{{ url_for('main.recipe_detail', recipe_id=recipe.id) }}">
-                <h2 class="recipe-card-title">{{ recipe.title }}</h2>
-                <div class="badges">
-                    <span class="badge">{{ recipe.steps | length }} step{{ "s" if recipe.steps | length != 1 }}</span>
-                    <span class="badge">{{ recipe.ingredients | length }} ingredient{{ "s" if recipe.ingredients | length != 1 }}</span>
-                    <span class="badge">Serves {{ recipe.base_servings }}</span>
-                    {% if current_user.is_authenticated and recipe.id in progress_status %}
-                        <span class="badge">Status: {{ progress_status[recipe.id] | capitalize }}</span>
-                    {% endif %}
-                    {% if current_user.is_authenticated and recipe.id in progress_stars %}
-                        <span class="badge">Stars: {{ "★" * progress_stars[recipe.id] }}{{ "☆" * (3 - progress_stars[recipe.id]) }}</span>
-                    {% endif %}
+    {% for level in [1, 2, 3] %}
+    <section class="difficulty-selection">
+        <h2>Level {{ level }}- {{ difficulty_names[level] }} Recipes</h2>
+        {%if level in unlocked %}
+            <p> Unlocked</p>
+        {% else %}
+            <p> Locked - Earn {{ [10 - stars_by_difficulty.get(level-1, 0), 0] | max }} more stars from Level {{ level - 1 }} recipes to unlock.</p>
+        {% endif %}
+        <ul class="recipe-grid">
+            {% for recipe in grouped_recipes[level] %}
+            <li class="recipe-grid-item">
+                {% if level in unlocked %}
+                <a class="recipe-card" href="{{ url_for('main.recipe_detail', recipe_id=recipe.id) }}">
+                {% else %}
+                <div class="recipe-card">
+                {% endif %}
+                    <h2 class="recipe-card-title">{{ recipe.title }}</h2>
+                    <div class="badges">
+                        <span class="badge">{{ recipe.steps | length }} step{{ "s" if recipe.steps | length != 1 }}</span>
+                        <span class="badge">{{ recipe.ingredients | length }} ingredient{{ "s" if recipe.ingredients | length != 1 }}</span>
+                        <span class="badge">Serves {{ recipe.base_servings }}</span>
+                        {% if current_user.is_authenticated and recipe.id in progress_status %}
+                            <span class="badge">Status: {{ progress_status[recipe.id] | capitalize }}</span>
+                        {% endif %}
+                        {% if current_user.is_authenticated and recipe.id in progress_stars %}
+                            <span class="badge">Stars: {{ "★" * progress_stars[recipe.id] }}{{ "☆" * (3 - progress_stars[recipe.id]) }}</span>
+                        {% endif %}
+                    </div>
+                    <span class="recipe-card-cta">{% if level in unlocked %}{{ "Continue cooking →" if (progress_status.get(recipe.id) or "").lower() == "started" else "View recipe →" }}{% else %}Locked{% endif %}</span>
+                {% if level in unlocked %}
+                </a>
+                {% else %}
                 </div>
-                <span class="recipe-card-cta">{{ "Continue cooking →" if (progress_status.get(recipe.id) or "").lower() == "started" else "View recipe →" }}</span>
-            </a>
-            {% if current_user.is_authenticated %}
-            {% set is_favorite = recipe.id in favorite_ids %}
-            <form class="card-favorite-form js-favorite" method="POST" action="{{ url_for('main.toggle_favorite', recipe_id=recipe.id) }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="next" value="{{ request.full_path }}">
-                <button class="card-favorite{{ ' is-favorite' if is_favorite }}" type="submit"
-                        aria-label="{{ 'Remove ' ~ recipe.title ~ ' from favorites' if is_favorite else 'Add ' ~ recipe.title ~ ' to favorites' }}"
-                        aria-pressed="{{ 'true' if is_favorite else 'false' }}"
-                        data-on-text="★" data-off-text="☆"
-                        data-on-label="Remove {{ recipe.title }} from favorites" data-off-label="Add {{ recipe.title }} to favorites">{{ "★" if is_favorite else "☆" }}</button>
-            </form>
-            {% endif %}
-        </li>
-        {% endfor %}
+                {% endif %}
+                {% if current_user.is_authenticated %}
+                {% set is_favorite = recipe.id in favorite_ids %}
+                <form class="card-favorite-form js-favorite" method="POST" action="{{ url_for('main.toggle_favorite', recipe_id=recipe.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ request.full_path }}">
+                    <button class="card-favorite{{ ' is-favorite' if is_favorite }}" type="submit"
+                            aria-label="{{ 'Remove ' ~ recipe.title ~ ' from favorites' if is_favorite else 'Add ' ~ recipe.title ~ ' to favorites' }}"
+                            aria-pressed="{{ 'true' if is_favorite else 'false' }}"
+                            data-on-text="★" data-off-text="☆"
+                            data-on-label="Remove {{ recipe.title }} from favorites" data-off-label="Add {{ recipe.title }} to favorites">{{ "★" if is_favorite else "☆" }}</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
     </ul>
+    </section>
+    {% endfor %}
     {% elif query or include or exclude or diets or meal_type %}
     <p class="no-results">Your search has no matches in our recipe database. Here is our <a href="{{ url_for('main.recipes') }}">full recipe list</a>. If you still cannot find your recipe, contact us at <a href="mailto:thomasheeps10@gmail.com">thomasheeps10@gmail.com</a> with your recipe and we will add it!</p>
     {% else %}
