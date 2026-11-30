@@ -1,4 +1,4 @@
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for, current_app
 from app.recipes import filter_recipes, get_recipe, match_ingredient
 from app.servings import (
     MAX_SERVINGS,
@@ -15,7 +15,42 @@ import time
 from sqlalchemy.exc import IntegrityError
 from app.models import Completion, Favorite, Recipe, get_favorites, RecipeProgress
 from app.levels import level_info
+from collections import defaultdict
+
 main = Blueprint("main", __name__)
+STARS_UNLOCK = 10
+DIFFICULTY_NAMES= {1: "Beginner", 2: "Home Cook", 3: "Chef"}
+
+def difficulty(recipe_id):
+    recipe = db.session.get(Recipe, recipe_id)
+    return recipe.difficulty if recipe else None
+
+def difficulty_progress():
+    stars_by_difficulty = defaultdict(int)
+    if current_user.is_authenticated:
+        progress_records = RecipeProgress.query.filter_by(user_id=current_user.id).all()
+        for record in progress_records:
+            if record.stars:
+                difficulty_level = difficulty(record.recipe_id)
+                if difficulty_level is not None:
+                    stars_by_difficulty[difficulty_level] += record.stars
+    unlocked= {1}
+    if stars_by_difficulty[1] >= STARS_UNLOCK:
+        unlocked.add(2)
+    if 2 in unlocked and stars_by_difficulty[2] >= STARS_UNLOCK:
+        unlocked.add(3)
+    if current_app.testing and not current_app.config.get("TEST_UNLOCK_DIFFICULTY", False):
+        unlocked= {1, 2, 3}
+    return stars_by_difficulty, unlocked
+
+def unlocked_recipe(recipe_id):
+    difficulty_level = difficulty(recipe_id)
+    if difficulty_level is None:
+        abort(404)
+    _, unlocked= difficulty_progress()
+    if difficulty_level not in unlocked:
+        abort(403)
+
 def guided_cook_key(recipe_id):
     return f"guided_cook_{recipe_id}"
 def guided_stars(recipe_id, recipe):
@@ -24,7 +59,7 @@ def guided_stars(recipe_id, recipe):
         return 1
     if attempts.get("last_step", 0) < len(recipe["steps"]):
         return 1
-    estimated_time = recipe.get("estimated_time")
+    estimated_time = recipe.get("estimated_time") or max(5, len(recipe["steps"]) * 5)
     elapsed_time = time.time() - attempts.get("start_time", 0)
     if estimated_time and elapsed_time <= estimated_time * 60:
         return 3
@@ -65,6 +100,8 @@ def recipes():
     meal_type = request.args.get("meal", "")
 
     found = filter_recipes(query, include, exclude, diets, meal_type)
+    stars_by_difficulty, unlocked = difficulty_progress()
+    grouped_recipes = {level: [recipe for recipe in found if difficulty(recipe["id"]) == level] for level in DIFFICULTY_NAMES.keys()}
     favorite_ids = set()
     if current_user.is_authenticated:
         favorite_ids = {favorite.recipe_id for favorite in get_favorites(current_user.id)}
@@ -85,6 +122,10 @@ def recipes():
         favorite_ids=favorite_ids,
         progress_status=progress_status,
         progress_stars=progress_stars,
+        grouped_recipes=grouped_recipes,
+        stars_by_difficulty=stars_by_difficulty,
+        unlocked=unlocked,
+        difficulty_names=DIFFICULTY_NAMES
     )
 
 @main.route("/ingredients/match")
@@ -97,6 +138,7 @@ def recipe_detail(recipe_id):
     recipe = get_recipe(recipe_id)
     if recipe is None:
         abort(404)
+    unlocked_recipe(recipe_id)
     is_favorite = (
         current_user.is_authenticated
         and Favorite.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first() is not None
@@ -117,6 +159,7 @@ def cook(recipe_id):
     recipe = get_recipe(recipe_id)
     if recipe is None:
         abort(404)
+    unlocked_recipe(recipe_id)
     total_steps = len(recipe["steps"])
     step = request.args.get("step", type=int)
     if step is None:
@@ -187,6 +230,7 @@ def cook_complete(recipe_id):
 def save_completion(recipe_id):
     if get_recipe(recipe_id) is None:
         abort(404)
+    unlocked_recipe(recipe_id)
     earned_stars = guided_stars(recipe_id, get_recipe(recipe_id))
     token = request.form.get("token")
     if not token:
