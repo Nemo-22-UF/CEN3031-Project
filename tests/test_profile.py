@@ -109,3 +109,23 @@ def test_public_profile(app, client):
 
 def test_edit_needs_login(client):
     assert "/login" in client.get("/profile/edit").headers["Location"]
+
+
+def test_find_cook_opens_their_profile(app, client):
+    login(app, client, "cook1")
+    client.post("/logout")
+    login(app, client, "cook2")
+    response = client.get("/cooks?username=COOK1")
+    assert response.headers["Location"].endswith("/cooks/cook1")
+
+
+def test_find_unknown_cook(app, client):
+    login(app, client)
+    html = client.get("/cooks?username=nobody", follow_redirects=True).get_data(as_text=True)
+    assert "No cook called" in html
+
+
+def test_profile_suggests_usernames(app, client):
+    login(app, client)
+    html = client.get("/profile").get_data(as_text=True)
+    assert '<option value="cook">' in html

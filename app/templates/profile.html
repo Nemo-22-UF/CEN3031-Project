@@ -15,6 +15,16 @@
         {% endif %}
     </div>
 
+    {% if is_me %}
+    <form class="search-form" action="{{ url_for('auth.find_cook') }}" method="get">
+        <input type="search" name="username" list="cook-names" placeholder="Find a cook by username" aria-label="Find a cook by username" required>
+        <datalist id="cook-names">
+            {% for cook in cooks %}<option value="{{ cook.username }}">{% endfor %}
+        </datalist>
+        <button class="button button-secondary" type="submit">Find</button>
+    </form>
+    {% endif %}
+
     <div class="level-card">
         <div class="level-badge">{{ level.level }}</div>
         <div class="level-body">
