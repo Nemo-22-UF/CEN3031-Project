@@ -75,3 +75,25 @@ def test_profile_shows_level(app, client):
     html = client.get("/profile").get_data(as_text=True)
     assert "Level 1" in html
     assert "50 XP to level 2" in html
+
+
+
+def test_cooking_history_newest_first(app, client):
+    login(app, client)
+    client.post("/recipes/1/cook/save", data={"token": "a"})
+    client.post("/recipes/2/cook/save", data={"token": "b"})
+    html = client.get("/profile").get_data(as_text=True)
+    history = html.split("Cooking history")[1]
+    assert history.index("Garlic Butter Pasta") < history.index("Simple Scrambled Eggs")
+
+
+def test_cooking_history_empty(app, client):
+    login(app, client)
+    assert "You haven't finished a recipe yet" in client.get("/profile").get_data(as_text=True)
+
+
+def test_cooking_history_hidden_on_public_profile(app, client):
+    login(app, client)
+    client.post("/recipes/1/cook/save", data={"token": "a"})
+    client.post("/logout")
+    assert "Cooking history" not in client.get("/cooks/cook").get_data(as_text=True)
