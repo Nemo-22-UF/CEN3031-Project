@@ -10,7 +10,7 @@ from sqlalchemy import func
 from app import db
 from app.auth import admin_required
 from app.importer import parse_measure
-from app.models import Completion, CookingStep, Favorite, Ingredient, Recipe, RecipeIngredient
+from app.models import Completion, CookingStep, Favorite, Ingredient, Recipe, RecipeIngredient, RecipeProgress
 from app.servings import MAX_SERVINGS, MIN_SERVINGS
 
 admin = Blueprint("admin", __name__, url_prefix="/admin/recipes")
@@ -108,9 +108,10 @@ def save_recipe(recipe, data):
 
 
 def delete_recipe(recipe):
-    """Delete a recipe along with the favorites and completions that point to it."""
+    """Delete a recipe along with the favorites, completions and progress that point to it."""
     Favorite.query.filter_by(recipe_id=recipe.id).delete()
     Completion.query.filter_by(recipe_id=recipe.id).delete()
+    RecipeProgress.query.filter_by(recipe_id=recipe.id).delete()
     db.session.delete(recipe)
     db.session.commit()
 
