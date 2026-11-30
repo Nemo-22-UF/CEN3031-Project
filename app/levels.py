@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from app.models import Completion
+from app import db
+from app.models import Completion, Recipe
 
 XP_PER_COOK = 10
 XP_NEW_RECIPE = 15
@@ -45,3 +46,17 @@ def level_info(user_id):
         "xp_to_next": end - xp,
         "progress" : round(100* (xp-start) / (end-start)),
         "streak": cooking_streak(completions)}
+
+def cooking_history(user_id, limit=10):
+    completions = (
+        Completion.query.filter_by(user_id=user_id)
+        .order_by(Completion.completed_at.desc(), Completion.id.desc())
+        .limit(limit)
+        .all()
+    )
+    history = []
+    for completion in completions:
+        recipe = db.session.get(Recipe, completion.recipe_id)
+        if recipe:
+            history.append({"recipe_id": recipe.id, "title": recipe.name, "day": local_day(completion.completed_at)})
+    return history

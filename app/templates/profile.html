@@ -53,6 +53,16 @@
     {% endif %}
 
     {% if is_me %}
+    <h2>Cooking history</h2>
+    {% if history %}
+    <ul class="profile-top">
+        {% for item in history %}
+        <li><a href="{{ url_for('main.recipe_detail', recipe_id=item.recipe_id) }}">{{ item.title }}</a> · {{ item.day.strftime("%b %d, %Y") }}</li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="profile-empty">You haven't finished a recipe yet. <a href="{{ url_for('main.recipes') }}">Find one to cook</a>.</p>
+    {% endif %}
     <form class="profile-logout" method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="button button-secondary" type="submit">Log out</button>
