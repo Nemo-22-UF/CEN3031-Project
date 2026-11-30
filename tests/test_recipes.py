@@ -99,3 +99,11 @@ def test_ingredient_match_fixes_spelling(client):
 
 def test_ingredient_match_rejects_unknown_ingredients(client):
     assert client.get("/ingredients/match?name=xyzzy").get_json() == {"name": None}
+
+def test_clear_filters_button_shows_when_filtering(client):
+    html = client.get("/recipes?diet=vegetarian").get_data(as_text=True)
+    assert "Clear filters" in html
+
+def test_clear_filters_button_hidden_without_filters(client):
+    html = client.get("/recipes").get_data(as_text=True)
+    assert "Clear filters" not in html

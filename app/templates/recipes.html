@@ -51,6 +51,9 @@
             </div>
 
             <button class="button" type="submit">Apply filters</button>
+            {% if query or include or exclude or diets or meal_type %}
+            <a class="button button-secondary" href="{{ url_for('main.recipes') }}">Clear filters</a>
+            {% endif %}
         </details>
     </form>
 
@@ -92,3 +95,4 @@
     {% endif %}
 </section>
 {% endblock %}
+
