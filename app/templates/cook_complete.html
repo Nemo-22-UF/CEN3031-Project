@@ -3,6 +3,12 @@
 {% block content %}
 <section class="cook cook-done">
     <h1>You made {{ recipe.title }}!</h1>
+    {% if earned_stars %}
+    <p>You earned {{ earned_stars }} {{ "star" if earned_stars == 1 else "stars" }}!</p>
+    {% endif %}
+    {% if stars %}
+    <p>You best score is {{ "★" * stars }}{{ "☆" * (3 - stars) }} for this recipe.</p>
+    {% endif %}
     <p>Nice work. You finished {{ "the only step" if recipe.steps | length == 1 else "all " ~ (recipe.steps | length) ~ " steps" }}.</p>
     <div class="cook-nav">
         <a class="button button-secondary" href="{{ url_for('main.cook', recipe_id=recipe.id, step=1) }}">Cook it again</a>
