@@ -21,6 +21,7 @@ SAMPLE_RECIPES = {
         "id": 1,
         "title": "Simple Scrambled Eggs",
         "base_servings": 1,
+        "estimated_time": 10,
         "tags": ["breakfast", "vegetarian"],
         "ingredients": [
             {"quantity": 2, "unit": "", "name": "eggs"},
@@ -41,6 +42,7 @@ SAMPLE_RECIPES = {
         "id": 2,
         "title": "Garlic Butter Pasta",
         "base_servings": 2,
+        "estimated_time": 20,
         "tags": ["main", "vegetarian"],
         "ingredients": [
             {"quantity": 200, "unit": "g", "name": "spaghetti"},
@@ -61,6 +63,7 @@ SAMPLE_RECIPES = {
         "id": 3,
         "title": "Avocado Toast",
         "base_servings": 1,
+        "estimated_time": 5,
         "tags": ["breakfast", "vegan", "vegetarian"],
         "ingredients": [
             {"quantity": 1, "unit": "slice", "name": "bread"},
@@ -84,6 +87,7 @@ def recipe_to_dict(recipe):
         "id": recipe.id,
         "title": recipe.name,
         "base_servings": recipe.base_servings,
+        "estimated_time": recipe.estimated_time,
         "ingredients": [
             {"quantity": item.quantity, "unit": item.unit, "name": item.ingredient.name}
             for item in recipe.ingredients
@@ -156,7 +160,7 @@ def seed_sample_recipes():
     ingredients = {item.name: item for item in Ingredient.query.all()}
     tags = {tag.name: tag for tag in Tag.query.all()}
     for sample in SAMPLE_RECIPES.values():
-        recipe = Recipe(id=sample["id"], name=sample["title"], base_servings=sample["base_servings"])
+        recipe = Recipe(id=sample["id"], name=sample["title"], base_servings=sample["base_servings"], estimated_time=sample["estimated_time"])
         recipe.tags = [tags.setdefault(tag, Tag(name=tag)) for tag in sample["tags"]]
         for item in sample["ingredients"]:
             ingredient = ingredients.setdefault(item["name"], Ingredient(name=item["name"]))

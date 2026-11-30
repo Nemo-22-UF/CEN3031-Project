@@ -67,9 +67,11 @@
                     {% if current_user.is_authenticated and recipe.id in progress_status %}
                         <span class="badge">Status: {{ progress_status[recipe.id] | capitalize }}</span>
                     {% endif %}
+                    {% if current_user.is_authenticated and recipe.id in progress_stars %}
+                        <span class="badge">Stars: {{ "★" * progress_stars[recipe.id] }}{{ "☆" * (3 - progress_stars[recipe.id]) }}</span>
+                    {% endif %}
                 </div>
                 <span class="recipe-card-cta">{{ "Continue cooking →" if (progress_status.get(recipe.id) or "").lower() == "started" else "View recipe →" }}</span>
-            </a>
             {% if current_user.is_authenticated %}
             {% set is_favorite = recipe.id in favorite_ids %}
             <form class="card-favorite-form js-favorite" method="POST" action="{{ url_for('main.toggle_favorite', recipe_id=recipe.id) }}">

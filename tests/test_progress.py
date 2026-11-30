@@ -1,5 +1,9 @@
 from app import db
-from app.models import RecipeProgress, User
+from app.models import RecipeProgress, User, Recipe
+import secrets
+import time
+
+from app.recipes import get_recipe
 
 def login(app, client, username= "testuser", password= "password"):
    with app.app_context():
@@ -106,3 +110,75 @@ def test_completion_creates_progress(app, client):
     with app.app_context():
         progress = RecipeProgress.query.filter_by(recipe_id=1).one()
         assert progress.status == "finished"
+
+
+def test_one_star_completion(app, client):
+    login(app, client)
+    client.get("/recipes/1/cook?step=1")
+    client.get("/recipes/1/cook?step=6")
+    response = client.post("/recipes/1/cook/save", data={"token": "completion_token_test"}, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        progress = RecipeProgress.query.filter_by(recipe_id=1).one()
+        assert progress.status == "finished"
+        assert progress.stars == 1
+
+def test_two_star_completion(app, client):
+    login(app, client)
+    for step in range(1, 7):
+        client.get(f"/recipes/1/cook?step={step}")
+    with client.session_transaction() as session:
+        attempt= session["guided_cook_1"]
+        attempt["start_time"] = time.time() - 660
+        session["guided_cook_1"] = attempt
+    response = client.post("/recipes/1/cook/save", data={"token": "completion_token_test"}, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        progress = RecipeProgress.query.filter_by(recipe_id=1).one()
+        assert progress.status == "finished"
+        assert progress.stars == 2
+
+def test_three_star_completion(app, client):
+    login(app, client)
+    with app.app_context():
+        recipe = db.session.get(Recipe, 1)
+        recipe.estimated_time = 10
+        db.session.commit()
+    with app.app_context():
+        assert get_recipe(1)["estimated_time"] == 10
+    for step in range(1, 7):
+        client.get(f"/recipes/1/cook?step={step}")
+    response = client.post("/recipes/1/cook/save", data={"token": "completion_token_test"}, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        progress = RecipeProgress.query.filter_by(recipe_id=1).one()
+        assert progress.status == "finished"
+        assert progress.stars == 3
+
+def test_progress_stars_displayed_on_recipes_page(app, client):
+    login(app, client)
+    client.get("/recipes/1/cook?step=1")
+    client.get("/recipes/1/cook?step=6")
+    client.post("/recipes/1/cook/save", data={"token": "completion_token_test"}, follow_redirects=True)
+    response = client.get("/recipes")
+    html = response.get_data(as_text=True)
+    assert '<span class="badge">Stars: ★☆☆</span>' in html
+
+def test_replay_with_best_stars(app, client):
+    login(app, client)
+    with app.app_context():
+        recipe = db.session.get(Recipe, 1)
+        recipe.estimated_time = 10
+        db.session.commit()
+    for step in range(1, 7):
+        client.get(f"/recipes/1/cook?step={step}")
+    client.post("/recipes/1/cook/save", data={"token": "completion_token_test"}, follow_redirects=True)
+    with app.app_context():
+        progress = RecipeProgress.query.filter_by(recipe_id=1).one()
+        assert progress.stars == 3
+    client.get("/recipes/1/cook?step=1")
+    client.get("/recipes/1/cook?step=6")
+    client.post("/recipes/1/cook/save", data={"token": "replay_token_test"}, follow_redirects=True)
+    with app.app_context():
+        progress = RecipeProgress.query.filter_by(recipe_id=1).one()
+        assert progress.stars == 3

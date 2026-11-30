@@ -1,4 +1,4 @@
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from app.recipes import filter_recipes, get_recipe, match_ingredient
 from app.servings import (
     MAX_SERVINGS,
@@ -11,10 +11,24 @@ from app.servings import (
 from flask_login import current_user, login_required
 from app import db
 import secrets
+import time
 from sqlalchemy.exc import IntegrityError
 from app.models import Completion, Favorite, Recipe, get_favorites, RecipeProgress
 from app.levels import level_info
 main = Blueprint("main", __name__)
+def guided_cook_key(recipe_id):
+    return f"guided_cook_{recipe_id}"
+def guided_stars(recipe_id, recipe):
+    attempts = session.get(guided_cook_key(recipe_id))
+    if not attempts or attempts.get("user_id") != current_user.id:
+        return 1
+    if attempts.get("last_step", 0) < len(recipe["steps"]):
+        return 1
+    estimated_time = recipe.get("estimated_time")
+    elapsed_time = time.time() - attempts.get("start_time", 0)
+    if estimated_time and elapsed_time <= estimated_time * 60:
+        return 3
+    return 2
 
 
 def saved_step(recipe_id):
@@ -55,9 +69,11 @@ def recipes():
     if current_user.is_authenticated:
         favorite_ids = {favorite.recipe_id for favorite in get_favorites(current_user.id)}
     progress_status = {}
+    progress_stars = {}
     if current_user.is_authenticated:
         progress_records = RecipeProgress.query.filter_by(user_id=current_user.id).all()
         progress_status = {record.recipe_id: record.status for record in progress_records}
+        progress_stars= {record.recipe_id: record.stars for record in progress_records if record.stars is not None}
     return render_template(
         "recipes.html",
         recipes=found,
@@ -68,6 +84,7 @@ def recipes():
         meal_type=meal_type,
         favorite_ids=favorite_ids,
         progress_status=progress_status,
+        progress_stars=progress_stars,
     )
 
 @main.route("/ingredients/match")
@@ -84,6 +101,7 @@ def recipe_detail(recipe_id):
         current_user.is_authenticated
         and Favorite.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first() is not None
     )
+    session.pop(guided_cook_key(recipe_id), None)
     return render_template(
         "recipe_detail.html",
         recipe=recipe,
@@ -91,6 +109,7 @@ def recipe_detail(recipe_id):
         format_unit=format_unit,
         is_favorite=is_favorite,
         saved_step=saved_step(recipe_id),
+        token=secrets.token_hex(16),
     )
 
 @main.route("/recipes/<int:recipe_id>/cook")
@@ -112,6 +131,14 @@ def cook(recipe_id):
         return redirect(url_for("main.cook", recipe_id=recipe_id, step=clamped, servings=servings))
     ingredients = scale_ingredients(recipe["ingredients"], recipe["base_servings"], servings)
     token = secrets.token_hex(16)
+    if current_user.is_authenticated:
+        key = guided_cook_key(recipe_id)
+        attempt = session.get(key, {})
+        if step == 1 and not attempt:
+            session[key] = {"user_id": current_user.id, "start_time": time.time(), "last_step": 1}
+        elif (attempt.get("user_id") == current_user.id and step == attempt.get("last_step", 0) + 1):
+            attempt["last_step"] = step
+            session[key] = attempt
     if current_user.is_authenticated:
         progress = RecipeProgress.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first()
         if not progress:
@@ -143,13 +170,24 @@ def cook_complete(recipe_id):
     recipe = get_recipe(recipe_id)
     if recipe is None:
         abort(404)
-    return render_template("cook_complete.html", recipe=recipe)
+    stars = 0
+    earned_stars = 0
+    if current_user.is_authenticated:
+        progress = RecipeProgress.query.filter_by(user_id=current_user.id, recipe_id=recipe_id).first()
+        if progress:
+            stars = progress.stars or 0
+        result= session.get("last_completion")
+        if result and result.get("user_id") == current_user.id and result.get("recipe_id") == recipe_id:
+            earned_stars = result.get("earned_stars", 0)
+            session.pop("last_completion", None)
+    return render_template("cook_complete.html", recipe=recipe, stars=stars, earned_stars=earned_stars)
 
 @main.route("/recipes/<int:recipe_id>/cook/save", methods=["POST"])
 @login_required
 def save_completion(recipe_id):
     if get_recipe(recipe_id) is None:
         abort(404)
+    earned_stars = guided_stars(recipe_id, get_recipe(recipe_id))
     token = request.form.get("token")
     if not token:
         abort(400)
@@ -183,7 +221,10 @@ def save_completion(recipe_id):
         db.session.add(progress)
     progress.status = "finished"
     progress.current_step = len(get_recipe(recipe_id)["steps"])
+    progress.stars = max(progress.stars or 0, earned_stars)
     db.session.commit()
+    session.pop(guided_cook_key(recipe_id), None)
+    session["last_completion"] = {"user_id": current_user.id, "recipe_id": recipe_id, "earned_stars": earned_stars}
     return redirect(url_for("main.cook_complete", recipe_id=recipe_id))
 
 
