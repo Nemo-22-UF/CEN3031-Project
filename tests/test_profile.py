@@ -129,3 +129,14 @@ def test_profile_suggests_usernames(app, client):
     login(app, client)
     html = client.get("/profile").get_data(as_text=True)
     assert '<option value="cook">' in html
+
+
+def test_find_cook_needs_login(client):
+    response = client.get("/cooks?username=cook")
+    assert "/login" in response.headers["Location"]
+
+
+def test_find_cook_hidden_on_public_profile(app, client):
+    login(app, client)
+    client.post("/logout")
+    assert "Find a cook" not in client.get("/cooks/cook").get_data(as_text=True)
