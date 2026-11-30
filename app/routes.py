@@ -251,4 +251,6 @@ def toggle_favorite(recipe_id):
 @login_required
 def favorites():
     recipes = [get_recipe(favorite.recipe_id) for favorite in get_favorites(current_user.id)]
-    return render_template("favorites.html", recipes=[recipe for recipe in recipes if recipe])
+    progress_records = RecipeProgress.query.filter_by(user_id=current_user.id).all()
+    progress_stars= {record.recipe_id: record.stars for record in progress_records if record.stars}
+    return render_template("favorites.html", recipes=[recipe for recipe in recipes if recipe], progress_stars=progress_stars)

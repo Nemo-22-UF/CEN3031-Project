@@ -16,6 +16,9 @@
                     <span class="badge">{{ recipe.steps | length }} step{{ "s" if recipe.steps | length != 1 }}</span>
                     <span class="badge">{{ recipe.ingredients | length }} ingredient{{ "s" if recipe.ingredients | length != 1 }}</span>
                     <span class="badge">Serves {{ recipe.base_servings }}</span>
+                    {% if recipe.id in progress_stars %}
+                        <span class="badge">Stars: {{ "★" * progress_stars[recipe.id] }}{{ "☆" * (3 - progress_stars[recipe.id]) }}</span>
+                    {% endif %}
                 </div>
                 <span class="recipe-card-cta">View recipe →</span>
             </a>
