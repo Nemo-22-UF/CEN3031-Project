@@ -146,10 +146,12 @@ def logout():
 
 
 def render_profile(user):
+    is_me = current_user.is_authenticated and current_user.id == user.id
     return render_template(
         "profile.html",
         user=user,
-        is_me=current_user.is_authenticated and current_user.id == user.id,
+        is_me=is_me,
+        cooks=User.query.order_by(User.username).all() if is_me else [],
         stats=profile_stats(user.id),
         top_recipes=top_favorites(user.id),
         level= level_info(user.id),
@@ -168,6 +170,17 @@ def profile():
 def public_profile(username):
     user = User.query.filter(func.lower(User.username) == username.lower()).first_or_404()
     return render_profile(user)
+
+
+@auth.route("/cooks")
+@login_required
+def find_cook():
+    username = request.args.get("username", "").strip()
+    user = User.query.filter(func.lower(User.username) == username.lower()).first()
+    if user is None:
+        flash(f'No cook called "{username}".')
+        return redirect(url_for("auth.profile"))
+    return redirect(url_for("auth.public_profile", username=user.username))
 
 
 def parse_recipe_id(value):

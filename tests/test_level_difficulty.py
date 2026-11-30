@@ -69,3 +69,9 @@ def test_lock(client, setup):
     response= client.get(f"/recipes/{home_cook[0]}/cook")
     assert response.status_code==403
     
+
+def test_locked_tier_names_the_tier_to_cook(client, setup):
+    html = client.get("/recipes").get_data(as_text=True)
+    assert "Home Cook Recipes" in html
+    assert "Earn 10 more stars from Beginner recipes" in html
+    assert "Level 2-" not in html

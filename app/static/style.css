@@ -624,6 +624,14 @@ button.button{
 .profile-edit{
     margin-left: auto;
 }
+.find-cook{
+    margin-top: 1.5rem;
+}
+.find-cook input{
+    padding: 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 0.5rem;
+}
 .profile-bio{
     margin: 1.25rem 0;
     white-space: pre-line;

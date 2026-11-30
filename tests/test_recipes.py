@@ -1,3 +1,7 @@
+from app import db
+from app.models import CookingStep, Recipe
+
+
 def test_home_links_to_recipes(client):
     response = client.get("/")
     html = response.get_data(as_text=True)
@@ -107,3 +111,13 @@ def test_clear_filters_button_shows_when_filtering(client):
 def test_clear_filters_button_hidden_without_filters(client):
     html = client.get("/recipes").get_data(as_text=True)
     assert "Clear filters" not in html
+
+
+def test_easier_recipes_come_first_in_a_tier(app, client):
+    with app.app_context():
+        recipe = Recipe(name="Quick Bowl", base_servings=1)
+        recipe.steps = [CookingStep(step_number=number, instruction="Stir.") for number in range(1, 6)]
+        db.session.add(recipe)
+        db.session.commit()
+    html = client.get("/recipes").get_data(as_text=True)
+    assert html.index("Quick Bowl") < html.index("Simple Scrambled Eggs")

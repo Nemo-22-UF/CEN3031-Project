@@ -25,6 +25,10 @@ def difficulty(recipe_id):
     recipe = db.session.get(Recipe, recipe_id)
     return recipe.difficulty if recipe else None
 
+def difficulty_score(recipe):
+    """Smaller is easier: one point per step and one per ingredient."""
+    return len(recipe["steps"]) + len(recipe["ingredients"])
+
 def difficulty_progress():
     stars_by_difficulty = defaultdict(int)
     if current_user.is_authenticated:
@@ -101,7 +105,7 @@ def recipes():
 
     found = filter_recipes(query, include, exclude, diets, meal_type)
     stars_by_difficulty, unlocked = difficulty_progress()
-    grouped_recipes = {level: [recipe for recipe in found if difficulty(recipe["id"]) == level] for level in DIFFICULTY_NAMES.keys()}
+    grouped_recipes = {level: sorted((recipe for recipe in found if difficulty(recipe["id"]) == level), key=difficulty_score) for level in DIFFICULTY_NAMES.keys()}
     favorite_ids = set()
     if current_user.is_authenticated:
         favorite_ids = {favorite.recipe_id for favorite in get_favorites(current_user.id)}
